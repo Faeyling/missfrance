@@ -1,13 +1,19 @@
-// Salon en direct : stockage Upstash Redis (API REST, aucune dépendance)
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// Salon en direct : stockage Redis
+const { createClient } = require("redis");
+// REDIS_URL, avec ou sans préfixe ajouté par Vercel
+const URL_ = process.env.REDIS_URL || Object.entries(process.env).find(([k]) => k.endsWith("REDIS_URL"))?.[1];
 const SIZE = { t12: 12, t5: 5, pod: 3 };
 
+let connexion;
 async function redis(...cmd) {
-  const r = await fetch(URL_, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(cmd) });
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j.result;
+  if (!URL_) throw new Error("REDIS_URL absente");
+  connexion ||= (async () => {
+    const c = createClient({ url: URL_ });
+    c.on("error", e => console.error(e));
+    await c.connect();
+    return c;
+  })().catch(e => { connexion = null; throw e; });
+  return (await connexion).sendCommand(cmd.map(String));
 }
 const list = (a, n) => Array.isArray(a) && a.length <= n && a.every(x => Number.isInteger(x) && x >= -1 && x < 31);
 
@@ -67,6 +73,6 @@ module.exports = async (req, res) => {
     res.status(200).json({ players, officiel: off, mine: { t12: me.t12, t5: me.t5, pod: me.pod } });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: "Serveur indisponible, vérifie la base Upstash" });
+    res.status(500).json({ error: "Serveur indisponible, vérifie la base Redis" });
   }
 };
