@@ -1,0 +1,72 @@
+// Salon en direct : stockage Upstash Redis (API REST, aucune dépendance)
+const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const SIZE = { t12: 12, t5: 5, pod: 3 };
+
+async function redis(...cmd) {
+  const r = await fetch(URL_, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(cmd) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+}
+const list = (a, n) => Array.isArray(a) && a.length <= n && a.every(x => Number.isInteger(x) && x >= -1 && x < 31);
+
+module.exports = async (req, res) => {
+  try {
+    if (req.method !== "POST") return res.status(405).json({ error: "POST uniquement" });
+    const b = req.body || {};
+    const code = String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+    const id = String(b.id || "");
+    const nick = String(b.nick || "").trim().slice(0, 20);
+    if (!code || !/^[a-z0-9]{8,40}$/.test(id) || !nick) return res.status(400).json({ error: "Prénom et code requis" });
+    const key = `salon:${code}`, offKey = `${key}:off`;
+
+    if (b.officiel) {
+      if (!process.env.ADMIN_PASSWORD || b.mdp !== process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Mot de passe incorrect" });
+      const o = b.officiel;
+      if (!Object.keys(SIZE).every(k => list(o[k], SIZE[k]))) return res.status(400).json({ error: "Résultats invalides" });
+      await redis("SET", offKey, JSON.stringify({ t12: o.t12, t5: o.t5, pod: o.pod }), "EX", 604800);
+    }
+    const off = JSON.parse((await redis("GET", offKey)) || "null");
+
+    if ((await redis("HLEN", key)) < 200) {
+      await redis("HSET", key, `${id}|nick`, nick);
+      for (const k in SIZE) {
+        const p = b.picks && b.picks[k];
+        const closed = off && off[k].some(x => x >= 0);
+        // HSETNX : le premier pronostic validé est définitif
+        if (!closed && p && list(p, SIZE[k]) && p.length === SIZE[k] && new Set(p).size === p.length && p.every(x => x >= 0))
+          await redis("HSETNX", key, `${id}|${k}`, JSON.stringify(p));
+      }
+      await redis("EXPIRE", key, 604800);
+    }
+
+    const flat = await redis("HGETALL", key);
+    const all = {};
+    for (let i = 0; i < flat.length; i += 2) {
+      const [who, k] = flat[i].split("|");
+      (all[who] ||= {})[k] = k === "nick" ? flat[i + 1] : JSON.parse(flat[i + 1]);
+    }
+    const me = all[id] || {};
+    const players = Object.entries(all).map(([who, p]) => {
+      const out = { nick: p.nick, me: who === id, ok: {}, picks: {}, r: p };
+      for (const k in SIZE) {
+        out.ok[k] = !!p[k];
+        // on ne voit les choix des autres qu'après avoir validé les siens
+        if (p[k] && (me[k] || (off && off[k].some(x => x >= 0)))) out.picks[k] = p[k];
+      }
+      // score calculé ici, sans révéler les choix
+      const r = off || { t12: [], t5: [], pod: [] };
+      const hit = k => (p[k] || []).filter(x => r[k].includes(x)).length;
+      out.score = hit("t12") + 2 * hit("t5") + (p.pod || []).reduce((s, x, i) => s + (r.pod[i] === x ? (i ? 3 : 5) : r.pod.includes(x) ? 1 : 0), 0);
+      delete out.r;
+      return out;
+    }).sort((a, b) => b.score - a.score || a.nick.localeCompare(b.nick));
+
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ players, officiel: off, mine: { t12: me.t12, t5: me.t5, pod: me.pod } });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Serveur indisponible, vérifie la base Upstash" });
+  }
+};

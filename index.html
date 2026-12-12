@@ -30,8 +30,8 @@ h1{font-size:clamp(30px,7vw,48px)}
 .tot b{font-family:"Bodoni Moda",serif;font-size:40px;color:var(--gold);line-height:1}
 .tot span{color:var(--mute);font-size:14px}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-block:8px}
-nav button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;padding:0 4px;font-size:15px}
+nav .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding-block:8px}
+nav button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;padding:0 2px;font-size:14px}
 nav button[aria-selected=true]{background:var(--rose);color:#fff}
 </style>
 <header><div class="wrap">
@@ -44,6 +44,7 @@ nav button[aria-selected=true]{background:var(--rose);color:#fff}
 <button role="tab" data-t="t12" aria-selected="false">Top 12</button>
 <button role="tab" data-t="t5" aria-selected="false">Top 5</button>
 <button role="tab" data-t="pod" aria-selected="false">Podium</button>
+<button role="tab" data-t="salon" aria-selected="false">En direct</button>
 </div></nav>
 
 <style>
@@ -103,6 +104,14 @@ select.bad{border-color:var(--ko);background:#5a1f2a}
 <section id="t12" hidden></section>
 <section id="t5" hidden></section>
 <section id="pod" hidden></section>
+<style>.live [data-a=unlock]{display:none}#rank details{margin-bottom:8px}#rank summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;font-weight:700;min-height:32px}#rank details.me{display:block;border-color:var(--gold)}#salon .step input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;margin-bottom:8px}</style>
+<section id="salon" hidden>
+<div class="step"><h3>Jouer ensemble</h3><p class="hint">Mettez tous le même code. Un pronostic validé est définitif, et tu vois ceux des autres après avoir validé le tien.</p>
+<input id="code" placeholder="Code du salon, ex. SOIREE" maxlength="12" autocapitalize="characters"><button class="btn" id="join">Rejoindre</button><p class="hint" id="msg" role="status"></p></div>
+<div id="rank"></div>
+<details class="step"><summary>Je suis l’animateur</summary><p class="hint">Coche les résultats dans les onglets (zone Correction), puis publie-les ici pour tout le salon.</p>
+<input id="mdp" type="password" placeholder="Mot de passe animateur"><button class="btn" id="pub">Publier les résultats</button></details>
+</section>
 </main>
 
 <script>
@@ -225,6 +234,40 @@ document.querySelector("main").addEventListener("change",e=>{
   const box=s.closest("[data-k]"),arr=S.pod[box.dataset.m],i=+s.dataset.i,v=+s.value;
   arr.forEach((x,j)=>{if(j!==i&&x===v&&v>=0)arr[j]=-1});arr[i]=v;save();render();
 });
+
+/* salon en direct */
+if(!S.id){S.id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");save()}
+let seen="",busy=false;
+const msg=t=>$("#msg").textContent=t;
+const names=a=>a.map((i,n)=>i<0?"?":esc(M[i].r)).join(", ");
+async function sync(officiel,mdp){
+  if(!S.code||(busy&&!officiel))return;
+  if(!S.nick.trim()){msg("Écris d’abord ton prénom en haut de la page.");return}
+  busy=true;
+  try{
+    const picks={};for(const k of["t12","t5","pod"])if(S[k].l)picks[k]=S[k].p;
+    const res=await fetch("/api/salon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:S.code,id:S.id,nick:S.nick,picks,officiel,mdp})});
+    const d=await res.json();if(!res.ok)throw new Error(d.error);
+    if(officiel)S.mdp=mdp;
+    for(const k of["t12","t5","pod"]){
+      if(d.mine[k]){S[k].p=d.mine[k];S[k].l=true}
+      if(d.officiel&&!S.mdp){S[k].r=[...d.officiel[k]];auto[k]=k==="pod"?d.officiel.pod.every(x=>x>=0):d.officiel[k].length===(k==="t12"?12:5)}
+    }
+    save();
+    const now=JSON.stringify([S.t12,S.t5,S.pod]);
+    if(now!==seen){seen=now;render()}
+    const open=[...document.querySelectorAll("#rank details[open]")].map(e=>e.dataset.n);
+    $("#rank").innerHTML=d.players.map((p,n)=>`<details class="step${p.me?" me":""}" data-n="${esc(p.nick)}" ${open.includes(p.nick)?"open":""}><summary><span>${n+1}. ${esc(p.nick)}</span><span>${p.score} pts</span></summary>${[["t12","Top 12"],["t5","Top 5"],["pod","Podium"]].map(([k,t])=>`<p class="hint">${t} : ${p.picks[k]?names(p.picks[k]):p.ok[k]?"validé 🔒":"pas encore validé"}</p>`).join("")}</details>`).join("");
+    msg(officiel?"Résultats publiés ✓":`En direct dans le salon ${S.code} · ${d.players.length} joueur(s)`);
+  }catch(e){msg(e.message||"Connexion impossible, nouvel essai dans 10 s.")}
+  busy=false;
+}
+$("#code").value=S.code||"";$("#mdp").value=S.mdp||"";
+document.body.classList.toggle("live",!!S.code);
+$("#join").addEventListener("click",()=>{S.code=$("#code").value.toUpperCase().replace(/[^A-Z0-9]/g,"");save();document.body.classList.toggle("live",!!S.code);sync()});
+$("#pub").addEventListener("click",()=>{if(!S.code){msg("Rejoins d’abord un salon.");return}sync({t12:S.t12.r,t5:S.t5.r,pod:S.pod.r},$("#mdp").value);window.scrollTo({top:0})});
+setInterval(()=>{if(!document.hidden)sync()},10000);
+sync();
 }
 </script>
 </body>
