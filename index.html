@@ -104,9 +104,9 @@ select.bad{border-color:var(--ko);background:#5a1f2a}
 <section id="t12" hidden></section>
 <section id="t5" hidden></section>
 <section id="pod" hidden></section>
-<style>.live [data-a=unlock]{display:none}#rank details{margin-bottom:8px}#rank summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;font-weight:700;min-height:32px}#rank details.me{display:block;border-color:var(--gold)}#salon .step input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;margin-bottom:8px}</style>
+<style>#rank details{margin-bottom:8px}#rank summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;font-weight:700;min-height:32px}#rank details.me{display:block;border-color:var(--gold)}#salon .step input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;margin-bottom:8px}</style>
 <section id="salon" hidden>
-<div class="step"><h3>Jouer ensemble</h3><p class="hint">Mettez tous le même code. Un pronostic validé est définitif, et tu vois ceux des autres après avoir validé le tien.</p>
+<div class="step"><h3>Jouer ensemble</h3><p class="hint">Mettez tous le même code. Tu peux modifier ton pronostic puis le revalider tant que les résultats ne sont pas publiés. Ceux des autres apparaissent à la publication.</p>
 <input id="code" placeholder="Code du salon, ex. SOIREE" maxlength="12" autocapitalize="characters"><button class="btn" id="join">Rejoindre</button><p class="hint" id="msg" role="status"></p></div>
 <div id="rank"></div>
 <details class="step"><summary>Je suis l’animateur</summary><p class="hint">Coche les résultats dans les onglets (zone Correction), puis publie-les ici pour tout le salon.</p>
@@ -179,34 +179,34 @@ const byNote=pool=>[...pool].sort((a,b)=>(S.notes[b]||0)-(S.notes[a]||0)||a-b);
 const chip=(i,cls,dis)=>`<button class="chip ${cls}" data-i="${i}" ${dis?"disabled":""}>${esc(M[i].r)}${S.notes[i]?` · ${S.notes[i]}/10`:""}<small>${esc(M[i].n)}</small></button>`;
 function multi(id,st,n,pool,rpool,title,ptsLabel,score,prev){
   const done=st.r.length===n;
-  const pick=byNote(pool).map(i=>{
+  const pick=byNote([...new Set([...pool,...st.p])]).map(i=>{
     const on=st.p.includes(i);let cls=on?"on":"";
     if(on&&st.r.length){cls=st.r.includes(i)?"good":(done?"bad":"on")}
     return chip(i,cls,st.l||(!on&&st.p.length>=n));
   }).join("");
-  const corr=byNote(rpool).map(i=>chip(i,st.r.includes(i)?"on":"",auto[id]||(!st.r.includes(i)&&done))).join("");
+  const corr=byNote([...new Set([...rpool,...st.r])]).map(i=>chip(i,st.r.includes(i)?"on":"",auto[id]||(!st.r.includes(i)&&done))).join("");
   return `
   <div class="step"><div class="sh"><h3>Mon ${title}</h3><span class="cnt">${st.p.length}/${n}</span></div>
   <p class="hint">${prev}Choisis ${n} candidates puis valide avant l'annonce. Triées selon tes notes.</p>
   <div class="chips" data-k="${id}" data-m="p">${pick}</div>
-  <div class="acts">${st.l?`<span class="lock">Pronostic validé 🔒</span>${st.r.length?"":`<button class="btn alt" data-a="unlock" data-k="${id}">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="${id}" ${st.p.length===n?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
+  <div class="acts">${st.l?`<span class="lock">${auto[id]&&!st.p.length?"Pronostics clos":"Pronostic validé 🔒"}</span>${auto[id]?"":`<button class="btn alt" data-a="unlock" data-k="${id}">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="${id}" ${st.p.length===n?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
   <div class="step corr"><div class="sh"><h3>Correction</h3><span class="cnt">${st.r.length}/${n}</span></div>
-  <p class="hint">${auto[id]?"Résultat officiel, corrigé automatiquement ✨":st.l?`Pendant l'annonce, touche les ${n} vraies qualifiées. La correction automatique arrivera aussi dès que possible.`:"Valide d'abord ton pronostic. La correction automatique arrivera dès que possible."}</p>
+  <p class="hint">${auto[id]?"Résultat officiel, corrigé automatiquement ✨":st.l?`Pendant l'annonce, touche les ${n} vraies qualifiées. Elle se remplit aussi quand l’animateur publie les résultats.`:"Valide d'abord ton pronostic. "}</p>
   ${st.l?`<div class="chips" data-k="${id}" data-m="r">${corr}</div>`:""}
   <div class="pts"><b>${score}</b><span class="hint">${ptsLabel}</span></div></div>`;
 }
 function podium(){
   const st=S.pod,pool=S.t5.r.length===5?S.t5.r:S.t5.p.length===5?S.t5.p:ALL;
-  const opts=sel=>`<option value="-1">— choisir —</option>`+byNote(pool).map(i=>`<option value="${i}" ${i===sel?"selected":""}>${esc(M[i].r)} · ${esc(M[i].n)}</option>`).join("");
+  const opts=sel=>`<option value="-1">— choisir —</option>`+byNote([...new Set(sel>=0?[...pool,sel]:pool)]).map(i=>`<option value="${i}" ${i===sel?"selected":""}>${esc(M[i].r)} · ${esc(M[i].n)}</option>`).join("");
   const cls=i=>{const id=st.p[i];if(id<0||st.r.every(x=>x<0))return"";return st.r[i]===id?"good":st.r[i]>=0||st.r.every(x=>x>=0)?"bad":""};
   const full=st.p.every(x=>x>=0);
   return `
   <div class="step"><div class="sh"><h3>Mon podium</h3></div>
   <p class="hint">${S.t5.r.length===5?"Parmi le vrai top 5. ":""}Choisis la gagnante et ses deux premières dauphines, dans l'ordre.</p>
   <div class="pick" data-k="pod" data-m="p">${POD.map((p,i)=>`<label>${p}<select data-i="${i}" class="${cls(i)}" ${st.l?"disabled":""}>${opts(st.p[i])}</select></label>`).join("")}</div>
-  <div class="acts">${st.l?`<span class="lock">Pronostic validé 🔒</span>${st.r.some(x=>x>=0)?"":`<button class="btn alt" data-a="unlock" data-k="pod">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="pod" ${full?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
+  <div class="acts">${st.l?`<span class="lock">${auto.pod&&st.p.every(x=>x<0)?"Pronostics clos":"Pronostic validé 🔒"}</span>${auto.pod?"":`<button class="btn alt" data-a="unlock" data-k="pod">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="pod" ${full?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
   <div class="step corr"><div class="sh"><h3>Correction</h3></div>
-  <p class="hint">${auto.pod?"Résultat officiel, corrigé automatiquement ✨":st.l?"Entre le vrai résultat au fur et à mesure, ou attends la correction automatique.":"Valide d'abord ton pronostic."}</p>
+  <p class="hint">${auto.pod?"Résultat officiel, corrigé automatiquement ✨":st.l?"Entre le vrai résultat au fur et à mesure, ou attends que l’animateur publie.":"Valide d'abord ton pronostic."}</p>
   ${st.l?`<div class="pick" data-k="pod" data-m="r">${POD.map((p,i)=>`<label>${p}<select data-i="${i}" ${auto.pod?"disabled":""}>${opts(st.r[i])}</select></label>`).join("")}</div>`:""}
   <div class="pts"><b>${scPod()}</b><span class="hint">Bonne Miss France 5 pts · dauphine à la bonne place 3 pts · sur le podium mais mal placée 1 pt</span></div></div>`;
 }
@@ -237,35 +237,43 @@ document.querySelector("main").addEventListener("change",e=>{
 
 /* salon en direct */
 if(!S.id){S.id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");save()}
-let seen="",busy=false;
+let seen="",busy=false,again=false;
 const msg=t=>$("#msg").textContent=t;
 const names=a=>a.map((i,n)=>i<0?"?":esc(M[i].r)).join(", ");
-async function sync(officiel,mdp){
-  if(!S.code||(busy&&!officiel))return;
+async function sync(officiel,mdp,virer){
+  if(!S.code||(busy&&!officiel&&!virer)){again=true;return}
   if(!S.nick.trim()){msg("Écris d’abord ton prénom en haut de la page.");return}
   busy=true;
+  const code=S.code;
   try{
     const picks={};for(const k of["t12","t5","pod"])if(S[k].l)picks[k]=S[k].p;
-    const res=await fetch("/api/salon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:S.code,id:S.id,nick:S.nick,picks,officiel,mdp})});
-    const d=await res.json();if(!res.ok)throw new Error(d.error);
-    if(officiel)S.mdp=mdp;
+    const res=await fetch("/api/salon",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:S.code,id:S.id,nick:S.nick,picks,officiel,virer,mdp})});
+    const d=await res.json();
+    if(code!==S.code){busy=false;return sync()}
+    if(!res.ok){if(res.status===403)$("#rank").innerHTML="";throw new Error(d.error)}
+    if(officiel||virer)S.mdp=mdp;
     for(const k of["t12","t5","pod"]){
-      if(d.mine[k]){S[k].p=d.mine[k];S[k].l=true}
-      if(d.officiel&&!S.mdp){S[k].r=[...d.officiel[k]];auto[k]=k==="pod"?d.officiel.pod.every(x=>x>=0):d.officiel[k].length===(k==="t12"?12:5)}
+      const clos=d.officiel&&d.officiel[k].some(x=>x>=0);
+      if(clos&&d.mine[k]){S[k].p=d.mine[k];S[k].l=true}
+      if(!S.mdp){const o=d.officiel?d.officiel[k]:[];if(o.some(x=>x>=0)){S[k].r=[...o];auto[k]=true;S[k].off=true;if(clos&&!d.mine[k]){S[k].p=k==="pod"?[-1,-1,-1]:[];S[k].l=true}}else if(S[k].off){S[k].r=k==="pod"?[-1,-1,-1]:[];auto[k]=false;S[k].off=false;if(!d.mine[k]&&!S[k].p.some(x=>x>=0))S[k].l=false}}
     }
     save();
     const now=JSON.stringify([S.t12,S.t5,S.pod]);
     if(now!==seen){seen=now;render()}
     const open=[...document.querySelectorAll("#rank details[open]")].map(e=>e.dataset.n);
-    $("#rank").innerHTML=d.players.map((p,n)=>`<details class="step${p.me?" me":""}" data-n="${esc(p.nick)}" ${open.includes(p.nick)?"open":""}><summary><span>${n+1}. ${esc(p.nick)}</span><span>${p.score} pts</span></summary>${[["t12","Top 12"],["t5","Top 5"],["pod","Podium"]].map(([k,t])=>`<p class="hint">${t} : ${p.picks[k]?names(p.picks[k]):p.ok[k]?"validé 🔒":"pas encore validé"}</p>`).join("")}</details>`).join("");
+    $("#rank").innerHTML=d.players.map((p,n)=>`<details class="step${p.me?" me":""}" data-n="${p.pid}" ${open.includes(p.pid)?"open":""}><summary><span>${n+1}. ${esc(p.nick)}</span><span>${p.score} pts</span></summary>${[["t12","Top 12"],["t5","Top 5"],["pod","Podium"]].map(([k,t])=>`<p class="hint">${t} : ${p.picks[k]?names(p.picks[k]):p.ok[k]?"validé 🔒":"pas encore validé"}</p>`).join("")}${$("#mdp").value&&!p.me?`<button class="btn alt" data-virer="${p.pid}">Retirer du salon</button>`:""}</details>`).join("");
     msg(officiel?"Résultats publiés ✓":`En direct dans le salon ${S.code} · ${d.players.length} joueur(s)`);
   }catch(e){msg(e.message||"Connexion impossible, nouvel essai dans 10 s.")}
   busy=false;
+  if(again){again=false;sync()}
 }
 $("#code").value=S.code||"";$("#mdp").value=S.mdp||"";
 document.body.classList.toggle("live",!!S.code);
-$("#join").addEventListener("click",()=>{S.code=$("#code").value.toUpperCase().replace(/[^A-Z0-9]/g,"");save();document.body.classList.toggle("live",!!S.code);sync()});
+$("#join").addEventListener("click",()=>{const code=$("#code").value.toUpperCase().replace(/[^A-Z0-9]/g,"");if(S.code&&code&&code!==S.code){for(const k of["t12","t5","pod"]){const v=()=>k==="pod"?[-1,-1,-1]:[];S[k]={p:v(),l:false,r:v()};auto[k]=false}render()}S.code=code;if(!code){$("#rank").innerHTML="";msg("Écris un code de salon.")}save();document.body.classList.toggle("live",!!S.code);sync()});
 $("#pub").addEventListener("click",()=>{if(!S.code){msg("Rejoins d’abord un salon.");return}sync({t12:S.t12.r,t5:S.t5.r,pod:S.pod.r},$("#mdp").value);window.scrollTo({top:0})});
+$("#rank").addEventListener("click",e=>{const b=e.target.closest("[data-virer]");if(b&&confirm("Retirer ce joueur du salon ?"))sync(undefined,$("#mdp").value,b.dataset.virer)});
+$("#mdp").addEventListener("change",()=>sync());
+document.querySelector("main").addEventListener("click",e=>{if(e.target.closest("[data-a=lock]"))sync()});
 setInterval(()=>{if(!document.hidden)sync()},10000);
 sync();
 }

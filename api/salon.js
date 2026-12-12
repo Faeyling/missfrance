@@ -15,6 +15,7 @@ async function redis(...cmd) {
   })().catch(e => { connexion = null; throw e; });
   return (await connexion).sendCommand(cmd.map(String));
 }
+const pid = x => require("crypto").createHash("sha256").update(x).digest("hex").slice(0, 10);
 const list = (a, n) => Array.isArray(a) && a.length <= n && a.every(x => Number.isInteger(x) && x >= -1 && x < 31);
 
 module.exports = async (req, res) => {
@@ -33,6 +34,18 @@ module.exports = async (req, res) => {
       if (!Object.keys(SIZE).every(k => list(o[k], SIZE[k]))) return res.status(400).json({ error: "Résultats invalides" });
       await redis("SET", offKey, JSON.stringify({ t12: o.t12, t5: o.t5, pod: o.pod }), "EX", 604800);
     }
+    const banKey = `${key}:ban`;
+    if (b.virer) {
+      if (!process.env.ADMIN_PASSWORD || b.mdp !== process.env.ADMIN_PASSWORD) return res.status(403).json({ error: "Mot de passe incorrect" });
+      const champs = await redis("HGETALL", key);
+      const cible = champs.filter((_, i) => i % 2 === 0).map(f => f.split("|")[0]).find(w => pid(w) === b.virer);
+      if (cible && cible !== id) {
+        await redis("SADD", banKey, cible);
+        await redis("EXPIRE", banKey, 604800);
+        await redis("HDEL", key, ...["nick", ...Object.keys(SIZE)].map(k => `${cible}|${k}`));
+      }
+    }
+    if (await redis("SISMEMBER", banKey, id)) return res.status(403).json({ error: "L’animateur t’a retiré de ce salon." });
     const off = JSON.parse((await redis("GET", offKey)) || "null");
 
     if ((await redis("HLEN", key)) < 200) {
@@ -40,9 +53,9 @@ module.exports = async (req, res) => {
       for (const k in SIZE) {
         const p = b.picks && b.picks[k];
         const closed = off && off[k].some(x => x >= 0);
-        // HSETNX : le premier pronostic validé est définitif
+        // modifiable tant que les résultats ne sont pas publiés
         if (!closed && p && list(p, SIZE[k]) && p.length === SIZE[k] && new Set(p).size === p.length && p.every(x => x >= 0))
-          await redis("HSETNX", key, `${id}|${k}`, JSON.stringify(p));
+          await redis("HSET", key, `${id}|${k}`, JSON.stringify(p));
       }
       await redis("EXPIRE", key, 604800);
     }
@@ -55,11 +68,11 @@ module.exports = async (req, res) => {
     }
     const me = all[id] || {};
     const players = Object.entries(all).map(([who, p]) => {
-      const out = { nick: p.nick, me: who === id, ok: {}, picks: {}, r: p };
+      const out = { pid: pid(who), nick: p.nick, me: who === id, ok: {}, picks: {}, r: p };
       for (const k in SIZE) {
         out.ok[k] = !!p[k];
-        // on ne voit les choix des autres qu'après avoir validé les siens
-        if (p[k] && (me[k] || (off && off[k].some(x => x >= 0)))) out.picks[k] = p[k];
+        // les choix des autres ne sont visibles qu'une fois la catégorie close (anti-copie)
+        if (p[k] && (who === id || (off && off[k].some(x => x >= 0)))) out.picks[k] = p[k];
       }
       // score calculé ici, sans révéler les choix
       const r = off || { t12: [], t5: [], pod: [] };
