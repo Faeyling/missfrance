@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miss France 2027 entre amis</title>
+<meta name="claude:search" content="Grille de jeu pour regarder l'élection Miss France 2027, sans compte. On note les 31 candidates de 1 à 10, puis on pronostique le top 12, le top 5 et le podium, et on corrige après chaque annonce pour calculer son score. Ambiance soirée télé glamour, fond prune et touches rose vif.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a0820;--panel:#3d0f31;--line:#5c2450;--ink:#fbeef3;--mute:#d6b2c6;--gold:#f2d49b;--rose:#ff4f8b;--ok:#7be0a6;--ko:#ff8a8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Bodoni Moda",Georgia,serif;line-height:1.05;margin:0;color:var(--gold)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:linear-gradient(180deg,#4a0d38,var(--bg));padding:22px 0 14px}
+h1{font-size:clamp(30px,7vw,48px)}
+.sub{color:var(--mute);margin:6px 0 14px}
+.me{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.me input{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;flex:1 1 160px;max-width:260px}
+.tot{display:flex;align-items:baseline;gap:8px}
+.tot b{font-family:"Bodoni Moda",serif;font-size:40px;color:var(--gold);line-height:1}
+.tot span{color:var(--mute);font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-block:8px}
+nav button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;padding:0 4px;font-size:15px}
+nav button[aria-selected=true]{background:var(--rose);color:#fff}
+</style>
+<header><div class="wrap">
+<h1>Miss France 2027, on joue !</h1>
+<p class="sub">Note les candidates, puis pronostique le top 12, le top 5 et le podium. Après chaque annonce, corrige pour marquer tes points.</p>
+<div class="me"><input id="nick" placeholder="Ton prénom" maxlength="20" autocomplete="off"><div class="tot"><b id="total">0</b><span>pts au total</span></div></div>
+</div></header>
+<nav><div class="wrap" role="tablist">
+<button role="tab" data-t="noter" aria-selected="true">Notes</button>
+<button role="tab" data-t="t12" aria-selected="false">Top 12</button>
+<button role="tab" data-t="t5" aria-selected="false">Top 5</button>
+<button role="tab" data-t="pod" aria-selected="false">Podium</button>
+</div></nav>
+
+<style>
+main{padding:14px 0 60px}
+section[hidden]{display:none}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.bar input{flex:1 1 200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.prog{font-weight:600;color:var(--gold)}
+.miss{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.miss.done{border-color:#8a3a72}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.reg{font-weight:700}
+.nm{color:var(--mute);font-size:14px}
+.big{font-family:"Bodoni Moda",serif;font-size:26px;color:var(--gold);min-width:2ch;text-align:right}
+.notes{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px}
+.notes button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;font-weight:600;padding:0}
+.notes button.on{background:var(--rose);border-color:var(--rose);color:#fff}
+.notes button.lo{background:#5c2450}
+</style>
+<main class="wrap">
+<section id="noter">
+<div class="bar"><input id="q" placeholder="Chercher une région ou un prénom" type="search"><span class="prog" id="pg"></span></div>
+<div id="list"></div>
+</section>
+
+<style>
+.step{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px}
+.step.corr{border-color:var(--gold);background:#341029}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+h3{font-size:24px}
+.cnt{font-weight:700;color:var(--gold)}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.chip{min-height:52px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;line-height:1.2}
+.chip small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.chip.on{background:var(--rose);border-color:var(--rose);color:#fff}
+.chip.on small{color:#ffe1ec}
+.chip.good{background:#1f5a3c;border-color:var(--ok)}
+.chip.bad{background:#5a1f2a;border-color:var(--ko);opacity:.85}
+.chip.good::after{content:" ✓";color:var(--ok);font-weight:700}
+.chip.bad::after{content:" ✗";color:var(--ko);font-weight:700}
+.chip:disabled{cursor:default}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.btn{min-height:44px;border:0;border-radius:10px;background:var(--rose);color:#fff;font-weight:700;padding:0 18px}
+.btn.alt{background:transparent;border:1px solid var(--line);color:var(--mute);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.lock{color:var(--gold);font-weight:600;font-size:14px}
+.pts{display:flex;align-items:baseline;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pts b{font-family:"Bodoni Moda",serif;font-size:30px;color:var(--gold)}
+.pick{display:grid;gap:10px}
+.pick label{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-items:center;gap:10px;font-weight:600}
+.pick label:first-child{color:var(--gold)}
+select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;min-height:44px;width:100%}
+select.good{border-color:var(--ok);background:#1f5a3c}
+select.bad{border-color:var(--ko);background:#5a1f2a}
+</style>
+<section id="t12" hidden></section>
+<section id="t5" hidden></section>
+<section id="pod" hidden></section>
+</main>
+
+<script>
+{
+const M=[["Alsace","Chiara Blazevic",24],["Aquitaine","Solène Videau",22],["Auvergne","Lina Berthelier",24],["Bourgogne","Ilona Perrot",23],["Bretagne","Margot Ferré-Bernard",21],["Centre-Val de Loire","Justine Bourrelier",26],["Champagne-Ardenne","Céline Leduc",24],["Corse","Satine Nomary",20],["Côte d'Azur","May Haoues",19],["Franche-Comté","Emma Ninot",21],["Guadeloupe","Julia Désirée",21],["Guyane","Sandra Justine",23],["Île-de-France","Camilla Alash",24],["Languedoc","Candice Gauch",29],["Limousin","Élise Escuriol",23],["Lorraine","Léane Froment",21],["Martinique","Maureen Lucea-Merlin",24],["Mayotte","Emma Saïd Issouf",24],["Midi-Pyrénées","Carla Rachaïl",23],["Nord-Pas-de-Calais","Shana Mendes",19],["Normandie","Pauline Gourlez",22],["Nouvelle-Calédonie","Lana Prost",18],["Pays de la Loire","Maëlle Hamon",23],["Picardie","Marie Villez",26],["Poitou-Charentes","Mandy Goudal",38],["Provence","Ophélie Vitalbo",28],["Réunion","Laëtitia Roguet",21],["Rhône-Alpes","Julia Grid-Costantino",23],["Roussillon","Juliette Gauthier",23],["Saint-Martin et Saint-Barthélemy","Naïla Parotte",22],["Tahiti","Leia Diard",23]].map(([r,n,a])=>({r,n,a}));
+const ALL=M.map((m,i)=>i);
+/* Résultats officiels : remplis par Claude pendant l'émission (noms de régions) */
+const OFFICIEL={t12:[],t5:[],pod:[]};
+const idx=r=>M.findIndex(m=>m.r===r);
+const OFF={t12:OFFICIEL.t12.map(idx).filter(i=>i>=0),t5:OFFICIEL.t5.map(idx).filter(i=>i>=0),pod:OFFICIEL.pod.map(idx).filter(i=>i>=0)};
+const POD=["Miss France","1re dauphine","2e dauphine"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const KEY="mf27-v2";
+let S={nick:"",notes:Array(31).fill(0),t12:{p:[],l:false,r:[]},t5:{p:[],l:false,r:[]},pod:{p:[-1,-1,-1],l:false,r:[-1,-1,-1]}};
+try{
+  const d=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(d)S={...S,...d};
+  else{const o=JSON.parse(localStorage.getItem("mf27-v1")||"null");if(o){S.nick=o.nick||"";if(Array.isArray(o.notes))S.notes=o.notes}}
+}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const auto={t12:OFF.t12.length===12,t5:OFF.t5.length===5,pod:OFF.pod.length>0};
+if(auto.t12){S.t12.r=[...OFF.t12];S.t12.l=true}
+if(auto.t5){S.t5.r=[...OFF.t5];S.t5.l=true}
+if(auto.pod){S.pod.r=[0,1,2].map(i=>OFF.pod[i]??-1);S.pod.l=true}
+save();
+
+/* scores */
+const sc12=()=>S.t12.p.filter(i=>S.t12.r.includes(i)).length;
+const sc5=()=>S.t5.p.filter(i=>S.t5.r.includes(i)).length*2;
+const scPod=()=>S.pod.p.reduce((s,id,i)=>{if(id<0)return s;if(S.pod.r[i]===id)return s+(i?3:5);if(S.pod.r.includes(id))return s+1;return s},0);
+const paintTotal=()=>{$("#total").textContent=sc12()+sc5()+scPod()};
+
+/* onglets */
+const tabs=document.querySelectorAll("nav button");
+tabs.forEach(b=>b.addEventListener("click",()=>{
+  tabs.forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll("main section").forEach(s=>s.hidden=s.id!==b.dataset.t);
+  render();window.scrollTo({top:0});
+}));
+
+/* prénom */
+$("#nick").value=S.nick;
+$("#nick").addEventListener("input",e=>{S.nick=e.target.value.slice(0,20);save()});
+
+/* notes */
+$("#list").innerHTML=M.map((m,i)=>`<div class="miss" data-i="${i}"><div class="top"><div><div class="reg">Miss ${esc(m.r)}</div><div class="nm">${esc(m.n)} · ${m.a} ans</div></div><div class="big"></div></div><div class="notes">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-n="${n}" aria-label="${n} sur 10">${n}</button>`).join("")}</div></div>`).join("");
+function paintMiss(i){
+  const el=$(`.miss[data-i="${i}"]`),v=S.notes[i];
+  el.classList.toggle("done",!!v);el.querySelector(".big").textContent=v||"";
+  el.querySelectorAll(".notes button").forEach(b=>{const n=+b.dataset.n;b.classList.toggle("on",n===v);b.classList.toggle("lo",!!v&&n<v)});
+}
+const paintProg=()=>{$("#pg").textContent=`${S.notes.filter(Boolean).length}/31 notées`};
+M.forEach((m,i)=>paintMiss(i));paintProg();
+$("#list").addEventListener("click",e=>{
+  const b=e.target.closest(".notes button");if(!b)return;
+  const i=+b.closest(".miss").dataset.i,n=+b.dataset.n;
+  S.notes[i]=S.notes[i]===n?0:n;paintMiss(i);paintProg();save();
+});
+$("#q").addEventListener("input",e=>{const q=norm(e.target.value);M.forEach((m,i)=>{$(`.miss[data-i="${i}"]`).hidden=q&&!norm(m.r+" "+m.n).includes(q)})});
+
+/* étapes à choix multiples (top 12, top 5) */
+const byNote=pool=>[...pool].sort((a,b)=>(S.notes[b]||0)-(S.notes[a]||0)||a-b);
+const chip=(i,cls,dis)=>`<button class="chip ${cls}" data-i="${i}" ${dis?"disabled":""}>${esc(M[i].r)}${S.notes[i]?` · ${S.notes[i]}/10`:""}<small>${esc(M[i].n)}</small></button>`;
+function multi(id,st,n,pool,rpool,title,ptsLabel,score,prev){
+  const done=st.r.length===n;
+  const pick=byNote(pool).map(i=>{
+    const on=st.p.includes(i);let cls=on?"on":"";
+    if(on&&st.r.length){cls=st.r.includes(i)?"good":(done?"bad":"on")}
+    return chip(i,cls,st.l||(!on&&st.p.length>=n));
+  }).join("");
+  const corr=byNote(rpool).map(i=>chip(i,st.r.includes(i)?"on":"",auto[id]||(!st.r.includes(i)&&done))).join("");
+  return `
+  <div class="step"><div class="sh"><h3>Mon ${title}</h3><span class="cnt">${st.p.length}/${n}</span></div>
+  <p class="hint">${prev}Choisis ${n} candidates puis valide avant l'annonce. Triées selon tes notes.</p>
+  <div class="chips" data-k="${id}" data-m="p">${pick}</div>
+  <div class="acts">${st.l?`<span class="lock">Pronostic validé 🔒</span>${st.r.length?"":`<button class="btn alt" data-a="unlock" data-k="${id}">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="${id}" ${st.p.length===n?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
+  <div class="step corr"><div class="sh"><h3>Correction</h3><span class="cnt">${st.r.length}/${n}</span></div>
+  <p class="hint">${auto[id]?"Résultat officiel, corrigé automatiquement ✨":st.l?`Pendant l'annonce, touche les ${n} vraies qualifiées. La correction automatique arrivera aussi dès que possible.`:"Valide d'abord ton pronostic. La correction automatique arrivera dès que possible."}</p>
+  ${st.l?`<div class="chips" data-k="${id}" data-m="r">${corr}</div>`:""}
+  <div class="pts"><b>${score}</b><span class="hint">${ptsLabel}</span></div></div>`;
+}
+function podium(){
+  const st=S.pod,pool=S.t5.r.length===5?S.t5.r:S.t5.p.length===5?S.t5.p:ALL;
+  const opts=sel=>`<option value="-1">— choisir —</option>`+byNote(pool).map(i=>`<option value="${i}" ${i===sel?"selected":""}>${esc(M[i].r)} · ${esc(M[i].n)}</option>`).join("");
+  const cls=i=>{const id=st.p[i];if(id<0||st.r.every(x=>x<0))return"";return st.r[i]===id?"good":st.r[i]>=0||st.r.every(x=>x>=0)?"bad":""};
+  const full=st.p.every(x=>x>=0);
+  return `
+  <div class="step"><div class="sh"><h3>Mon podium</h3></div>
+  <p class="hint">${S.t5.r.length===5?"Parmi le vrai top 5. ":""}Choisis la gagnante et ses deux premières dauphines, dans l'ordre.</p>
+  <div class="pick" data-k="pod" data-m="p">${POD.map((p,i)=>`<label>${p}<select data-i="${i}" class="${cls(i)}" ${st.l?"disabled":""}>${opts(st.p[i])}</select></label>`).join("")}</div>
+  <div class="acts">${st.l?`<span class="lock">Pronostic validé 🔒</span>${st.r.some(x=>x>=0)?"":`<button class="btn alt" data-a="unlock" data-k="pod">Modifier</button>`}`:`<button class="btn" data-a="lock" data-k="pod" ${full?"":"disabled"}>Valider mon pronostic</button>`}</div></div>
+  <div class="step corr"><div class="sh"><h3>Correction</h3></div>
+  <p class="hint">${auto.pod?"Résultat officiel, corrigé automatiquement ✨":st.l?"Entre le vrai résultat au fur et à mesure, ou attends la correction automatique.":"Valide d'abord ton pronostic."}</p>
+  ${st.l?`<div class="pick" data-k="pod" data-m="r">${POD.map((p,i)=>`<label>${p}<select data-i="${i}" ${auto.pod?"disabled":""}>${opts(st.r[i])}</select></label>`).join("")}</div>`:""}
+  <div class="pts"><b>${scPod()}</b><span class="hint">Bonne Miss France 5 pts · dauphine à la bonne place 3 pts · sur le podium mais mal placée 1 pt</span></div></div>`;
+}
+function render(){
+  const real12=S.t12.r.length===12;
+  $("#t12").innerHTML=multi("t12",S.t12,12,ALL,ALL,"top 12","1 pt par qualifiée trouvée",sc12(),"");
+  $("#t5").innerHTML=multi("t5",S.t5,5,real12?S.t12.r:(S.t12.p.length===12?S.t12.p:ALL),real12?S.t12.r:ALL,"top 5","2 pts par finaliste trouvée",sc5(),real12?"Parmi les 12 vraies qualifiées. ":"");
+  $("#pod").innerHTML=podium();
+  paintTotal();
+}
+render();
+
+document.querySelector("main").addEventListener("click",e=>{
+  const c=e.target.closest(".chip");
+  if(c&&!c.disabled){
+    const k=c.parentElement.dataset.k,m=c.parentElement.dataset.m,i=+c.dataset.i,n=k==="t12"?12:5,arr=S[k][m];
+    const j=arr.indexOf(i);if(j>=0)arr.splice(j,1);else if(arr.length<n)arr.push(i);
+    save();render();return;
+  }
+  const a=e.target.closest("[data-a]");
+  if(a){const st=S[a.dataset.k];st.l=a.dataset.a==="lock";save();render()}
+});
+document.querySelector("main").addEventListener("change",e=>{
+  const s=e.target.closest("select");if(!s)return;
+  const box=s.closest("[data-k]"),arr=S.pod[box.dataset.m],i=+s.dataset.i,v=+s.value;
+  arr.forEach((x,j)=>{if(j!==i&&x===v&&v>=0)arr[j]=-1});arr[i]=v;save();render();
+});
+}
+</script>
+</body>
+</html>
